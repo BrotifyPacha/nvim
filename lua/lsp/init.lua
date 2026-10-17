@@ -46,6 +46,19 @@ vim.api.nvim_create_autocmd('LspAttach', {
       }
     }, args.buf)
 
+    if client and client:supports_method("textDocument/formatting", args.buf) then
+      vim.api.nvim_create_autocmd("BufWritePre", {
+        buffer = args.buf,
+        callback = function()
+          -- Force synchronous formatting to prevent writing unformatted text to disk
+          vim.lsp.buf.format({
+            bufnr = args.buf,
+            id = client.id,
+            async = false
+          })
+        end,
+      })
+    end
   end,
 })
 
