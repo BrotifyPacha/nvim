@@ -1,4 +1,3 @@
-
 require "lsp.signs"
 
 local server_install_cmds = {
@@ -22,10 +21,10 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set("n", "gl", vim.diagnostic.open_float, opts)
     vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
     vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
-    vim.keymap.set("n", "ge", function ()
+    vim.keymap.set("n", "ge", function()
       vim.cmd [[ tab split ]]
       vim.cmd [[ normal gd ]]
-      vim.lsp.buf.definition({ on_list = function () require 'helpers.fs'.change_tab_dir_to_root() end })
+      vim.lsp.buf.definition({ on_list = function() require 'helpers.fs'.change_tab_dir_to_root() end })
     end, opts)
     vim.keymap.set("n", "K", vim.lsp.buf.hover, opts)
     vim.keymap.set("n", "<C-k>", vim.lsp.buf.code_action, opts)
@@ -63,7 +62,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
 })
 
 
-local capabilities = require'cmp_nvim_lsp'.default_capabilities(vim.lsp.protocol.make_client_capabilities())
+local capabilities = require 'cmp_nvim_lsp'.default_capabilities(vim.lsp.protocol.make_client_capabilities())
 
 vim.lsp.config('*', { capabilities = capabilities })
 
@@ -90,7 +89,7 @@ vim.lsp.config('gopls', {
 vim.lsp.config('lua_ls', {
   settings = {
     Lua = {
-      runtime ={ version = 'LuaJIT', path = runtime_path },
+      runtime = { version = 'LuaJIT', path = runtime_path },
       workspace = {
         library = {
           vim.fn.expand("~/.local/share/nvim/site/pack/packer/start/telescope.nvim/lua"),
@@ -98,7 +97,9 @@ vim.lsp.config('lua_ls', {
           vim.fn.expand("$VIMRUNTIME")
         }
       },
-      diagnostics = { globals = { 'vim' } },
+      diagnostics = {
+        globals = { 'vim' }
+      },
     }
   }
 })

@@ -3,7 +3,7 @@ local M = {}
 local h = require "ui.helpers"
 
 function M.getMyWinbar()
-  local devicons, err = require'nvim-web-devicons'
+  local devicons, err = require 'nvim-web-devicons'
   local icon = nil
   local icon_highlight = nil
 
@@ -27,7 +27,7 @@ function M.getMyWinbar()
   for _, win_id in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local cwd = vim.fn.getcwd(win_id, 0)
     if not vim.tbl_contains(cwds, cwd) then
-      cwds[#cwds+1] = cwd
+      cwds[#cwds + 1] = cwd
     end
   end
 
@@ -45,7 +45,7 @@ function M.getMyWinbar()
   if fname == '' then
     icon = ''
     if buftype ~= '' and buftype == 'quickfix' then
-      local title = vim.fn.getqflist({title = 1}).title
+      local title = vim.fn.getqflist({ title = 1 }).title
       icon = '󰉺'
       if string.match(title, '.+fail.+') then
         highlight = 'WinbarErr'
@@ -55,7 +55,7 @@ function M.getMyWinbar()
     else
       highlight = "WinbarNone"
       icon_highlight = highlight
-      fname = '%#'.. highlight .. '#' .. '-No-name-' .. '%*'
+      fname = '%#' .. highlight .. '#' .. '-No-name-' .. '%*'
     end
   else
     if buftype == 'terminal' then

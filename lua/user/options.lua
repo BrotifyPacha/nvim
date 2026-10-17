@@ -1,4 +1,3 @@
-
 vim.g.mapleader = ' '
 
 vim.opt.signcolumn = 'auto:2-9'
@@ -48,15 +47,15 @@ vim.opt.updatetime = 100
 vim.opt.bg = 'dark'
 
 vim.opt.fillchars = {
-  fold  = '-',
-  vert  = ' ',
-  vertleft = ' ',
+  fold      = '-',
+  vert      = ' ',
+  vertleft  = ' ',
   vertright = ' ',
   verthoriz = ' ',
-  horizup = ' ',
+  horizup   = ' ',
   horizdown = '▀',
-  horiz = '▀',
-  diff = '╱',
+  horiz     = '▀',
+  diff      = '╱',
 }
 vim.opt.foldlevel = 99
 vim.opt.foldminlines = 3
@@ -91,4 +90,3 @@ vim.opt.sessionoptions = {
 
 -- Plugin specific options
 vim.g.PHP_vintage_case_default_indent = true
-

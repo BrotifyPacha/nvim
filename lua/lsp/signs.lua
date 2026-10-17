@@ -1,4 +1,3 @@
-
 vim.diagnostic.config({
   virtual_text = false,
   signs = false, --disable signs here to customly display them later
@@ -42,7 +41,7 @@ local function set_signs(bufnr)
         one_sign_per_severity_per_line[d.lnum] = table.insert(present_diags, d)
       end
     else
-      one_sign_per_severity_per_line[d.lnum] = {d}
+      one_sign_per_severity_per_line[d.lnum] = { d }
     end
   end
   local buf_lines = vim.api.nvim_buf_line_count(bufnr)

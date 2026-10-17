@@ -5,8 +5,8 @@ local function splitCamelCase(word)
 
   local singleWord = ""
   for i = 1, #word do
-    local c = word:sub(i,i)
-    local c_next = word:sub(i+1,i+1)
+    local c = word:sub(i, i)
+    local c_next = word:sub(i + 1, i + 1)
 
     if i == #word then
       singleWord = singleWord .. c:lower()
@@ -17,13 +17,13 @@ local function splitCamelCase(word)
     local next_is_lower = c_next:lower() == c_next
 
     if current_is_upper and next_is_lower and singleWord ~= "" then
-      parts[#parts+1] = singleWord
+      parts[#parts + 1] = singleWord
       singleWord = ""
     end
 
     singleWord = singleWord .. c:lower()
   end
-  parts[#parts+1] = singleWord
+  parts[#parts + 1] = singleWord
 
   return parts
 end
@@ -31,9 +31,9 @@ end
 local function splitByStr(word, str)
   local parts = {}
 
-  for part in vim.gsplit(word, str, { plain=true }) do
+  for part in vim.gsplit(word, str, { plain = true }) do
     if part ~= "" then
-      parts[#parts+1] = part
+      parts[#parts + 1] = part
     end
   end
 
@@ -108,7 +108,9 @@ local function test_split_funcs()
       got = splitKebabCase(t.word)
     end
     local equal = table.concat(want) == table.concat(got) and #want == #got
-    assert(equal, "splitter = " .. t.splitter .. "; word = '".. t.word .."' failed; want = ".. vim.inspect(t.want) .. " got = " .. vim.inspect(got))
+    assert(equal,
+      "splitter = " ..
+      t.splitter .. "; word = '" .. t.word .. "' failed; want = " .. vim.inspect(t.want) .. " got = " .. vim.inspect(got))
   end
 end
 
@@ -141,23 +143,23 @@ end
 local combiners = {
   {
     name = "pascal", -- HelloWorld
-    func = function (list)
+    func = function(list)
       local result = ""
       for _, item in ipairs(list) do
-        result = result .. item:sub(1,1):upper() .. item:sub(2,#item):lower()
+        result = result .. item:sub(1, 1):upper() .. item:sub(2, #item):lower()
       end
       return result
     end
   },
   {
     name = "camel", -- helloWorld
-    func = function (list)
+    func = function(list)
       local result = ""
       for i, item in ipairs(list) do
         if i == 1 then
           result = item
         else
-          result = result .. item:sub(1,1):upper() .. item:sub(2,#item):lower()
+          result = result .. item:sub(1, 1):upper() .. item:sub(2, #item):lower()
         end
       end
       return result
@@ -165,25 +167,25 @@ local combiners = {
   },
   {
     name = "snake", -- hello_world
-    func = function (list)
+    func = function(list)
       return tbl_join(list, "_")
     end
   },
   {
     name = "snake-screaming", -- hello_world
-    func = function (list)
+    func = function(list)
       return tbl_join(list, "_"):upper()
     end
   },
   {
     name = "kebab", -- hello-world
-    func = function (list)
+    func = function(list)
       return tbl_join(list, "-"):lower()
     end
   },
   {
     name = "kebab-screaming", -- HELLO-WORLD
-    func = function (list)
+    func = function(list)
       return tbl_join(list, "-"):upper()
     end
   },
@@ -220,7 +222,11 @@ local function test_integrated()
   for _, t in ipairs(tests) do
     local parts = M.splitParts(t.word)
     local got = M.combineParts(t.combiner, parts)
-    assert(got == t.want, "word = '".. t.word .."' combiner = '".. t.combiner .. "' parts = " .. vim.inspect(parts) .." want = '".. t.want .."' got = '".. got .."'")
+    assert(got == t.want,
+      "word = '" ..
+      t.word ..
+      "' combiner = '" ..
+      t.combiner .. "' parts = " .. vim.inspect(parts) .. " want = '" .. t.want .. "' got = '" .. got .. "'")
   end
 end
 
@@ -237,7 +243,7 @@ function M.swapCaseOfWordUnderCursor(style)
 end
 
 function M.swapCaseOfVisualSelection(style)
-  local helpers = require'user.helpers'
+  local helpers = require 'user.helpers'
   local start_line, start_col, end_line, end_col, lines = helpers.GetVisual()
   for i, _ in ipairs(lines) do
     local parts = M.splitParts(lines[i])

@@ -2,7 +2,7 @@ local m = {}
 
 vim.api.nvim_create_autocmd('BufWinEnter', {
   pattern = '*',
-  callback = function ()
+  callback = function()
     local terminals = m.get_terminals()
     local curr_buf_id = vim.api.nvim_get_current_buf()
     if not vim.tbl_contains(terminals, curr_buf_id) then
@@ -55,7 +55,7 @@ function m.open_terminal()
   local valid_terminals = {}
   for _, terminal in ipairs(terminals) do
     if vim.api.nvim_buf_is_valid(terminal) then
-      valid_terminals[#valid_terminals+1] = terminal
+      valid_terminals[#valid_terminals + 1] = terminal
     end
   end
   terminals = valid_terminals
@@ -90,7 +90,7 @@ function m.open_new_terminal()
   local new_term = new_terminal()
   set_default_settings(new_term)
   local terminals = m.get_terminals()
-  terminals[#terminals+1] = new_term
+  terminals[#terminals + 1] = new_term
   m.set_terminals(terminals)
 end
 

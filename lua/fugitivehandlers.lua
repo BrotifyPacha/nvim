@@ -20,11 +20,11 @@ end
 
 function M.CustomGBrowseHandler(opts)
   opts.remote = 'https://' .. opts.remote
-    :gsub('^ssh://git@', '')
-    :gsub('^git@', '')
-    :gsub('^ssh.', '')
-    :gsub(':', '/')
-    :gsub('.git$', '')
+      :gsub('^ssh://git@', '')
+      :gsub('^git@', '')
+      :gsub('^ssh.', '')
+      :gsub(':', '/')
+      :gsub('.git$', '')
   if string.find(opts.remote, 'gitlab', 0, true) then
     return handleGitlab(opts)
   end

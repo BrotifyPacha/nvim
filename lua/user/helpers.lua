@@ -10,7 +10,7 @@ function M.visualExec(func)
     vim.api.nvim_exec([[
             normal! gv
             lua ]] .. func
-      , false)
+    , false)
   end
 end
 
@@ -29,17 +29,17 @@ function M.getRemoteLink()
 end
 
 function M.xdgOpen(arg)
-  os.execute('xdg-open "' .. arg .. '"')
+  os.execute('open "' .. arg .. '"')
 end
 
 function M.winOpenFloat(buf_id)
   local options = {
-    relative='editor',
-    row=(vim.go.lines/3),
-    col=(vim.go.columns/3),
-    width=math.floor(vim.go.columns/3),
-    height=math.floor(vim.go.lines/3),
-    border='single',
+    relative = 'editor',
+    row = (vim.go.lines / 3),
+    col = (vim.go.columns / 3),
+    width = math.floor(vim.go.columns / 3),
+    height = math.floor(vim.go.lines / 3),
+    border = 'single',
   }
   vim.api.nvim_win_set_config(buf_id, options)
 end
@@ -75,9 +75,9 @@ function M.GetGPS()
   local mapping_highlight   = function_highlight
   local stiring_highlight   = '%#String#'
 
-  local gps = require'nvim-gps'
-  local gps_data_func = gps.get_data
-  local _, gps_data = pcall(gps_data_func)
+  local gps                 = require 'nvim-gps'
+  local gps_data_func       = gps.get_data
+  local _, gps_data         = pcall(gps_data_func)
 
   if gps ~= nil and gps_data ~= nil and gps.is_available() then
     local output = {}
@@ -128,12 +128,12 @@ end
 function M.sort_entrypoints(entry_points)
   table.sort(
     entry_points,
-    function (a, b)
+    function(a, b)
       local cmd_pattern = "^./cmd/"
       local go_file_pattern = "%.go$"
       local a_val, b_val = 0, 0
 
-      local sort_test = function (test, cost)
+      local sort_test = function(test, cost)
         if test then
           return cost
         end
@@ -173,9 +173,8 @@ function M.PickGoMainFile()
       pkg = "."
     end
 
-    items[#items+1] = "./" .. pkg
-    items[#items+1] = fullpath
-
+    items[#items + 1] = "./" .. pkg
+    items[#items + 1] = fullpath
   end
 
   M.sort_entrypoints(items)
@@ -187,8 +186,8 @@ function M.PickGoMainFile()
   local selected = nil
   vim.ui.select(items, {
     prompt = 'Select go file:'
-  }, function (choice)
-      selected = choice
+  }, function(choice)
+    selected = choice
   end)
   vim.api.nvim_command('redraw!')
   return selected
@@ -198,7 +197,8 @@ function M.generateLorem(wordCount)
   if wordCount == nil then
     return ""
   end
-  local lorem = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum"
+  local lorem =
+  "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum"
   local loremTbl = vim.split(lorem, ' ', { plain = true, trimempty = true })
   local result = ""
   for i = 0, wordCount - 1, 1 do
@@ -241,7 +241,7 @@ function M.CheckFileExists(filepath)
 end
 
 function M.ExpandEnvs(string)
-  return io.popen('echo '..string):read("*l")
+  return io.popen('echo ' .. string):read("*l")
 end
 
 -- The range of ts nodes start with 0 and the ending range is exclusive.
@@ -263,7 +263,8 @@ function M.GetVisual()
   if end_col == 2147483647 then
     end_col = -1
   end
-  return start_line, start_col, end_line, end_col, vim.api.nvim_buf_get_text(0, start_line, start_col, end_line, end_col, {})
+  return start_line, start_col, end_line, end_col,
+      vim.api.nvim_buf_get_text(0, start_line, start_col, end_line, end_col, {})
 end
 
 function M.contains(table, value)
@@ -274,6 +275,5 @@ function M.contains(table, value)
   end
   return nil
 end
-
 
 return M

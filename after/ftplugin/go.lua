@@ -12,20 +12,20 @@ function MockInterfaceUnderCusor()
   local word_under_cursor = vim.fn.expand("<cword>")
   local interface = pkg_name[1] .. "/" .. current_dir .. "." .. word_under_cursor
 
-  local filename = current_dir .. "/" .. "mock_" .. caseswitcher.recombineWord("snake", word_under_cursor) .. "_test.go"
+  local filename = current_dir ..
+      "/" .. "zzz_" .. caseswitcher.recombineWord("snake", word_under_cursor) .. "_test_mock.go"
 
-  local cmd = "minimock -i " .. interface .. " -o ".. filename
+  local cmd = "minimock -i " .. interface .. " -o " .. filename
 
   vim.fn.system(cmd)
-
 end
 
 function AddErrorOrSecondReturnArgument()
   local wordUnderCursor = vim.fn.expand("<cword>")
   if wordUnderCursor == "error" then
-	vim.cmd [[normal siW)a, F(l]]
-	vim.cmd [[startinsert]]
+    vim.cmd [[normal siW)a, F(l]]
+    vim.cmd [[startinsert]]
   else
-	vim.cmd [[normal siW)%i, error]]
+    vim.cmd [[normal siW)%i, error]]
   end
 end

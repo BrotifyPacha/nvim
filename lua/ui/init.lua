@@ -41,7 +41,7 @@ end
 
 
 
-local customize_color_scheme = function ()
+local customize_color_scheme = function()
   local normal = h.get_hl("Normal")
   local tabline = h.get_hl("TabLine")
 
@@ -58,8 +58,8 @@ local customize_color_scheme = function ()
   h.create_hl("TabLine", tabline)
   h.create_hl("TabLineSelBold", h.extend("TablineSel", { bold = true, cterm = { bold = true }, bg = normal.bg }))
   h.create_hl("TabLineSel", h.extend("TablineSel", { bold = false, cterm = { bold = false }, bg = normal.bg }))
-  h.create_hl("TabLineDivider", h.extend("TabLine", { fg=normal.bg }))
-  h.create_hl("TabLineDividerSelected", { bg = tabline.bg, fg=normal.bg })
+  h.create_hl("TabLineDivider", h.extend("TabLine", { fg = normal.bg }))
+  h.create_hl("TabLineDividerSelected", { bg = tabline.bg, fg = normal.bg })
 
   h.link("Directory", "DarkCyan")
   h.link("Question", "Cyan")
@@ -94,11 +94,10 @@ local customize_color_scheme = function ()
 
   h.link("Todo", "Cyan")
 
-  h.create_hl("CurSearch", { bg="#E32791", fg=normal.fg })
-  h.create_hl("Search", { bg="#008EC4", fg=normal.fg })
+  h.create_hl("CurSearch", { bg = "#E32791", fg = normal.fg })
+  h.create_hl("Search", { bg = "#008EC4", fg = normal.fg })
 
-  h.create_hl("DapStopped", { bg=colors.Red, fg=normal.fg })
-
+  h.create_hl("DapStopped", { bg = colors.Red, fg = normal.fg })
 end
 
 customize_color_scheme()

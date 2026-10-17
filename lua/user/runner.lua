@@ -1,29 +1,29 @@
-
-local helpers = require"user.helpers"
+local helpers = require "user.helpers"
 
 local M = {}
 
-M.golangEfm = "%A %.%#Error Trace: %#%f:%l,%C %.%#Error: %m,%Z %.%#Messages: %#%m,%f:%l:%c:%m, %#%f:%l: %m,--- FAIL: %m %.%#,%C%s"
+M.golangEfm =
+"%A %.%#Error Trace: %#%f:%l,%C %.%#Error: %m,%Z %.%#Messages: %#%m,%f:%l:%c:%m, %#%f:%l: %m,--- FAIL: %m %.%#,%C%s"
 
 function M.runTests(cmd, efmString)
   local testsFailed = false
-  local testRunLines = require"user.helpers".getCmdOutputLines(cmd)
+  local testRunLines = require "user.helpers".getCmdOutputLines(cmd)
 
   local errorLocations = {}
   vim.tbl_filter(
-    function (item)
+    function(item)
       if item.valid == 1 then
         --- If item is empty we grep matched text ourselves
         if item.bufnr == 0 and item.col == 0 and item.lnum == 0 then
           local messageMatch = {}
           local grepTestName = helpers.getCmdOutputLines("grep -Rin '" .. item.text .. "'")
           for _, match in pairs(grepTestName) do
-            messageMatch[#messageMatch+1] = match
+            messageMatch[#messageMatch + 1] = match
           end
           if #messageMatch > 1 then
             print("grep: multiple matches found")
           else
-            local foundItems = vim.fn.getqflist({lines = messageMatch}).items
+            local foundItems = vim.fn.getqflist({ lines = messageMatch }).items
             if #foundItems ~= 0 then
               foundItems[1].text = item.text
               item = foundItems[1]
@@ -41,7 +41,7 @@ function M.runTests(cmd, efmString)
           end
           filepath = filepath[1]
         end
-        errorLocations[#errorLocations+1] = {
+        errorLocations[#errorLocations + 1] = {
           filename = filepath,
           lnum = item.lnum,
           text = item.text
@@ -56,7 +56,7 @@ function M.runTests(cmd, efmString)
       lines = testRunLines
     }).items
   )
-  vim.fn.setqflist({}, 'r', {title = 'Test failures', items=errorLocations})
+  vim.fn.setqflist({}, 'r', { title = 'Test failures', items = errorLocations })
 
   testsFailed = #vim.fn.getqflist() ~= 0
   if testsFailed then

@@ -12,7 +12,6 @@ local sessions = {}
 
 function M.cleanup()
   for wd, list in pairs(sessions) do
-
     local valid = {}
 
     for _, s in ipairs(list) do
@@ -85,12 +84,10 @@ function M.open(agent)
   table.insert(sessions[wd], s)
 
   M.show(s)
-
 end
 
 ---@param s bp.agent.session
 function M.show(s)
-
   local win = vim.fn.bufwinid(s.buf)
 
   if win == -1 then
