@@ -1,97 +1,87 @@
-local m = {}
+local M = {}
 
-vim.api.nvim_create_autocmd('BufWinEnter', {
-  pattern = '*',
-  callback = function()
-    local terminals = m.get_terminals()
-    local curr_buf_id = vim.api.nvim_get_current_buf()
-    if not vim.tbl_contains(terminals, curr_buf_id) then
-      local win_id = vim.fn.bufwinid(curr_buf_id)
-      local set_win_option = vim.api.nvim_win_set_option
-      set_win_option(win_id, "number", true)
-      set_win_option(win_id, "numberwidth", 4)
-      set_win_option(win_id, "signcolumn", 'auto:2-9')
+--- @type table<string, integer[]>
+local terminals = {}
+
+function M.cleanup()
+  for wd, list in pairs(terminals) do
+    local valid = {}
+
+    for _, buf in ipairs(list) do
+      if vim.api.nvim_buf_is_valid(buf) then
+        valid[#valid + 1] = buf
+      end
     end
-  end,
-})
 
-function m.set_terminals(terminals)
-  vim.g.terminal_buf_ids = terminals
-end
-
-function m.get_terminals()
-  local terminals = vim.g.terminal_buf_ids
-  if terminals == nil then
-    terminals = {}
+    terminals[wd] = valid
   end
-  return terminals
 end
 
-local function new_terminal()
-  local wd = vim.fn.getcwd()
-  wd = wd:gsub("/", "---")
-  -- vim.print(wd)
-  local history_file = vim.fn.stdpath("config") .. "/zsh-hist/" .. wd
-  vim.cmd("!touch " .. history_file)
-  vim.cmd("terminal HISTFILE=" .. history_file .. " zsh")
-  -- vim.cmd("terminal")
-  vim.fn.feedkeys("a")
-  return vim.api.nvim_get_current_buf()
+function M.open()
+  M.cleanup()
+
+  local wd = vim.fn.getcwd(0)
+
+  local buf = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_call(buf, function()
+    vim.cmd("terminal")
+  end)
+
+  terminals[wd] = terminals[wd] or {}
+  table.insert(terminals[wd], buf)
+
+  M.show(buf)
+
+  vim.cmd("startinsert")
 end
 
-local function set_default_settings(terminal_buf_id)
-  local win_id = vim.fn.bufwinid(terminal_buf_id)
+---@param buf integer
+function M.show(buf)
+  local win = vim.api.nvim_get_current_win()
 
-  local set_win_option = vim.api.nvim_win_set_option
+  vim.api.nvim_win_set_buf(win, buf)
 
-  set_win_option(win_id, "number", false)
-  set_win_option(win_id, "numberwidth", 4)
-  set_win_option(win_id, "signcolumn", 'yes:1')
+  vim.wo[win].number = false
+  vim.wo[win].signcolumn = "yes:1"
 end
 
-function m.open_terminal()
-  local terminals = m.get_terminals()
-  -- remove invalid buf_ids
-  local valid_terminals = {}
-  for _, terminal in ipairs(terminals) do
-    if vim.api.nvim_buf_is_valid(terminal) then
-      valid_terminals[#valid_terminals + 1] = terminal
+--- Summon a new or cycle through terminals
+--- @param scope "local"|"global"|nil - default "local"
+--- @param direction "next"|"prev"|nil - default "next"
+function M.summon(scope, direction)
+  M.cleanup()
+
+  --- @type integer[]
+  local candidates = {}
+  if scope == "local" then
+    candidates = terminals[vim.fn.getcwd(0)] or {}
+  else
+    local wds = vim.tbl_keys(terminals)
+    table.sort(wds)
+    for _, wd in ipairs(wds) do
+      vim.list_extend(candidates, terminals[wd])
     end
   end
-  terminals = valid_terminals
 
-  if #terminals == 0 then
-    local new_term = new_terminal()
-    set_default_settings(new_term)
-    m.set_terminals({ new_term })
+  if #candidates == 0 then
+    M.open()
     return
   end
 
-  local current_buf_id = vim.api.nvim_get_current_buf()
-  if not vim.tbl_contains(terminals, current_buf_id) then
-    vim.api.nvim_win_set_buf(0, terminals[1])
-    return
+  local current = vim.api.nvim_get_current_buf()
+  local idx = vim.fn.index(candidates, current) + 1 -- 0 если текущий буфер не терминал из списка
+
+  local count = #candidates
+
+  local target
+  if direction == "prev" then
+    -- из не-терминала идем к последнему
+    target = idx == 0 and count or (idx - 2) % count + 1
+  else
+    target = idx % count + 1
   end
 
-  local open_terminal_index = -1
-  for i, terminal in ipairs(terminals) do
-    if terminal == current_buf_id then
-      open_terminal_index = i - 1
-      break
-    end
-  end
-  local next_terminal_index = (open_terminal_index + 1) % #terminals + 1
-  vim.api.nvim_win_set_buf(0, terminals[next_terminal_index])
-
-  m.set_terminals(terminals)
+  M.show(candidates[target])
 end
 
-function m.open_new_terminal()
-  local new_term = new_terminal()
-  set_default_settings(new_term)
-  local terminals = m.get_terminals()
-  terminals[#terminals + 1] = new_term
-  m.set_terminals(terminals)
-end
-
-return m
+return M

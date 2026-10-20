@@ -169,15 +169,12 @@ vim.keymap.set({ "n", "x" }, "<leader>o", function()
 end, { expr = true, desc = "Agent: send link to motion/selection" })
 vim.keymap.set("n", "<leader>oo", "<leader>o_", { remap = true, desc = "Agent: send link to line" })
 
-nnoremap('<F9><F9>', '<cmd>lua require"terminal".open_terminal()<cr>')
-nnoremap('<F9><F10>', '<cmd>lua require"terminal".open_new_terminal()<cr>')
-nnoremap('<F9>', '<cmd>WhichKey F9<cr>')
+local terminal = require "terminal"
 
-wk_reg {
-  { "F9",      group = "terminal" },
-  { "F9<F9>",  desc = "open/next terminal" },
-  { "F9<F10>", desc = "open new terminal" },
-}
+vim.keymap.set("n", "<F9><F9>", function() terminal.summon("local") end, { desc = "open/next terminal" })
+vim.keymap.set("n", "<F9><F10>", function() terminal.open() end, { desc = "open new terminal" })
+vim.keymap.set("n", "]t", function() terminal.summon("global", "next") end, { desc = "open/next terminal" })
+vim.keymap.set("n", "[t", function() terminal.summon("global", "prev") end, { desc = "open/prev terminal" })
 
 -- Terminal mode key maps
 tnoremap('<Esc>', '<C-\\><C-n>')
