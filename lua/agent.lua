@@ -1,6 +1,7 @@
 local M = {}
 
 ---@alias bp.agent "claude" | "opencode"
+
 ---@class bp.agent.session
 ---@field agent bp.agent
 ---@field buf integer
@@ -83,7 +84,36 @@ function M.open(agent)
   sessions[wd] = sessions[wd] or {}
   table.insert(sessions[wd], s)
 
+  vim.keymap.set({ "n", "t" }, "<C-g>a", M.adopt, { buffer = buf, desc = "Adopt agent session into cwd" })
+
   M.show(s)
+end
+
+--- re-file the session in the current buffer under the current working
+--- directory, so it can be reached after `cd`; the agent process itself keeps
+--- running where it was started, so `cd` there manually
+function M.adopt()
+  local s = find_by_buf(vim.api.nvim_get_current_buf())
+  if not s then
+    return vim.notify("Not an agent buffer", vim.log.levels.WARN)
+  end
+
+  local wd = vim.fn.getcwd(0)
+
+  for key, list in pairs(sessions) do
+    if key == wd and vim.tbl_contains(list, s) then
+      return vim.notify("Already bound to " .. wd)
+    end
+  end
+
+  for key, list in pairs(sessions) do
+    sessions[key] = vim.tbl_filter(function(other) return other ~= s end, list)
+  end
+
+  sessions[wd] = sessions[wd] or {}
+  table.insert(sessions[wd], s)
+
+  vim.notify("Agent moved to " .. wd)
 end
 
 ---@param s bp.agent.session
@@ -128,28 +158,31 @@ end
 
 --- send a reference as `@path#L<start>-<end>` to an agent terminal as a
 --- bracketed paste, without submitting it
-local function send_link_range(first, last)
+--- @param session bp.agent.session
+--- @param first integer
+--- @param last integer
+local function send_link_range(session, first, last)
   local path = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(0), ":.")
   if path == "" then
     return vim.notify("Buffer has no file", vim.log.levels.WARN)
   end
 
-  local s = pick_target()
-  if not s then
-    return vim.notify("No agent session", vim.log.levels.WARN)
-  end
-
   local range = first == last and first or (first .. "-" .. last)
-  vim.fn.chansend(s.job, "\27[200~@" .. path .. "#L" .. range .. " \27[201~")
+  vim.fn.chansend(session.job, "\27[200~@" .. path .. "#L" .. range .. " \27[201~")
 
-  if vim.fn.bufwinid(s.buf) == -1 then
-    vim.notify("Sent to hidden " .. s.agent .. " session")
+  if vim.fn.bufwinid(session.buf) == -1 then
+    vim.notify("Sent to hidden " .. session.agent .. " session")
   end
 end
 
 --- operatorfunc: send a link to the lines covered by the motion
 function M.send_link()
-  send_link_range(vim.fn.line("'["), vim.fn.line("']"))
+  local s = pick_target()
+  if not s then
+    return vim.notify("No agent session", vim.log.levels.WARN)
+  end
+
+  send_link_range(s, vim.fn.line("'["), vim.fn.line("']"))
 end
 
 return M
