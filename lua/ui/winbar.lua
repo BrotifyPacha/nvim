@@ -2,6 +2,12 @@ local M = {}
 
 local h = require "ui.helpers"
 
+-- иконки для популярных команд в терминале
+local term_icons = {
+  claude = '󱚡',
+  opencode = '󱚡',
+}
+
 function M.getMyWinbar()
   local devicons, err = require 'nvim-web-devicons'
   local icon = nil
@@ -61,6 +67,31 @@ function M.getMyWinbar()
     if buftype == 'terminal' then
       icon = ''
       fname = 'Terminal'
+
+      local term_cwd, term_cmd = vim.api.nvim_buf_get_name(0):match('^term://(.-)//%d+:(.*)$')
+      if term_cmd ~= nil then
+        local cmd = vim.fs.basename(vim.split(term_cmd, ' ', { trimempty = true })[1] or term_cmd)
+        icon = term_icons[cmd] or icon
+
+        local term_cwds = {}
+        for _, win_id in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win_id))
+          local other_cwd = name:match('^term://(.-)//%d+:')
+          if other_cwd ~= nil and not vim.tbl_contains(term_cwds, other_cwd) then
+            term_cwds[#term_cwds + 1] = other_cwd
+          end
+        end
+
+        fname = cmd
+        if #term_cwds > 1 then
+          local win_cwd = vim.fn.getcwd(vim.api.nvim_get_current_win())
+          local rel = vim.fs.relpath(win_cwd, term_cwd)
+          if rel == nil then
+            rel = vim.fn.fnamemodify(term_cwd, ':~')
+          end
+          fname = cmd .. ' (' .. rel .. ')'
+        end
+      end
     else
       local win_cwd = vim.fn.getcwd(vim.api.nvim_get_current_win())
       if #cwds > 1 then
