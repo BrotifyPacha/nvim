@@ -236,7 +236,7 @@ function M.pick_args_and_env(config, on_confirm)
     close()
     history.remember(config.name, args, env)
 
-    local env_table = {}
+    local env_table = vim.empty_dict()
     for _, pair in ipairs(env) do
       local key, value = pair:match("^([^=]+)=(.*)$")
       if key then
