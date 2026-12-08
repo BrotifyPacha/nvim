@@ -15,6 +15,7 @@ vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('my.lsp', {}),
   callback = function(args)
     local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
+    local bufnr = args.buf
 
     local opts = { buffer = true }
 
@@ -34,27 +35,26 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set("n", "gr", vim.lsp.buf.references, opts)
     vim.cmd [[ command! Format execute 'lua vim.lsp.buf.format(nil)' ]]
 
-    require 'lsp_signature'.on_attach({
-      bind = true,
-      floating_window_above_cur_line = true,
-      max_width = 120,
-      hi_parameter = 'Cursor',
-      hint_enable = false,
-      handler_opts = {
-        border = 'single'
-      }
-    }, args.buf)
+    if not vim.b[bufnr].lsp_signature_attached then
+      vim.b[bufnr].lsp_signature_attached = true
+      require 'lsp_signature'.on_attach({
+        bind = true,
+        floating_window_above_cur_line = true,
+        max_width = 120,
+        hi_parameter = 'Cursor',
+        hint_enable = false,
+        handler_opts = {
+          border = 'single'
+        }
+      }, bufnr)
+    end
 
-    if client and client:supports_method("textDocument/formatting", args.buf) then
+    if client and client:supports_method("textDocument/formatting", bufnr) then
       vim.api.nvim_create_autocmd("BufWritePre", {
-        buffer = args.buf,
+        buffer = bufnr,
+        group = vim.api.nvim_create_augroup('my.lsp.format.' .. bufnr, { clear = true }),
         callback = function()
-          -- Force synchronous formatting to prevent writing unformatted text to disk
-          vim.lsp.buf.format({
-            bufnr = args.buf,
-            id = client.id,
-            async = false
-          })
+          vim.lsp.buf.format({ bufnr = bufnr, id = client.id, async = false })
         end,
       })
     end
