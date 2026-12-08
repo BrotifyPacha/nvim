@@ -6,7 +6,8 @@ local M = {}
 local fs = require "helpers.fs"
 
 local function history_path()
-  return vim.fs.joinpath(fs.project_config_dir(), 'dap-history.json')
+  local dir = fs.project_config_dir()
+  return dir and vim.fs.joinpath(dir, 'dap-history.json')
 end
 
 ---@class bp.dap_history
@@ -20,7 +21,7 @@ end
 ---@return bp.dap_history
 local function read_all()
   local path = history_path()
-  if vim.fn.filereadable(path) == 0 then
+  if not path or vim.fn.filereadable(path) == 0 then
     return {}
   end
   local fd = io.open(path, 'r')
@@ -38,9 +39,13 @@ end
 
 ---@param data bp.dap_history
 local function write_all(data)
+  local path = history_path()
+  if not path then
+    return
+  end
   fs.ensure_project_config_dir()
 
-  local fd = io.open(history_path(), 'w')
+  local fd = io.open(path, 'w')
   if not fd then
     vim.notify("dap-picker: unable to save history", vim.log.levels.WARN)
     return

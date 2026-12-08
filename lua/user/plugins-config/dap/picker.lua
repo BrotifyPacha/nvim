@@ -1,16 +1,16 @@
 -- Floating picker used by <leader>da to build up a dap config's args/env
--- before running it. <Tab>/<S-Tab> switches between the Args/Env tabs, `t`
--- toggles the item under the cursor, `a` opens a blank line in place and
--- `e` edits the line under the cursor - type the value and press <CR> in
--- insert mode to commit it (new items come toggled on), <Esc> cancels.
--- <CR> in normal mode runs with whatever's toggled on across both tabs.
+-- before running it. <Tab>/<S-Tab> switches between Args/Env, <Down>/<Up>
+-- moves between Candidates and Favourites. Edit either buffer directly.
+-- <Space> toggles the current value and <M-f> copies a candidate to Favourites.
+-- <CR> in Insert returns to Normal. <CR> in Normal saves Favourites and runs.
 
 local profiles = require('user.plugins-config.dap.profiles')
 local history = require('user.plugins-config.dap.history')
+local global_history = require('user.plugins-config.dap.global_history')
 
 local M = {}
 
-local width, height = 60, 12
+local width, height = 70, 20
 
 local function dedup(list)
   local seen, out = {}, {}
@@ -39,17 +39,7 @@ local function to_set(list)
   return set
 end
 
--- Turns a candidate string list into { text, enabled } items, deduped,
--- toggled on by default when they're in `hist_set`.
-local function to_items(list, hist_set)
-  local items = {}
-  for _, v in ipairs(dedup(list)) do
-    table.insert(items, { text = v, enabled = hist_set[v] == true })
-  end
-  return items
-end
-
-local function collect_candidates(config)
+local function collect_tabs(config, favourites)
   local args = { unpack(config.args or {}) }
   local env = env_to_strings(config.env)
 
@@ -62,173 +52,186 @@ local function collect_candidates(config)
     vim.list_extend(env, env_to_strings(profile.env))
   end
 
-  return to_items(args, to_set(last.args)), to_items(env, to_set(last.env))
+  return {
+    {
+      title = "Arguments",
+      key = "args",
+      enabled = to_set(last.args),
+      panes = { { lines = dedup(args) }, { lines = favourites.args } },
+    },
+    {
+      title = "Environment",
+      key = "env",
+      enabled = to_set(last.env),
+      panes = { { lines = dedup(env) }, { lines = favourites.env } },
+    },
+  }
 end
 
 -- config: a dap configuration table (as found in dap.configurations[ft]).
 -- on_confirm: called with a copy of `config` that has `args`/`env` filled in.
 function M.pick_args_and_env(config, on_confirm)
-  local args_items, env_items = collect_candidates(config)
-  local tabs = { { title = "Arguments", items = args_items }, { title = "Environment", items = env_items } }
+  local favourites = global_history.get_favourites()
+  local tabs = collect_tabs(config, favourites)
 
   local active = 1
-  local ns = vim.api.nvim_create_namespace("dap_picker")
-  local buf = vim.api.nvim_create_buf(false, true)
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = "editor",
-    row = math.floor(vim.o.lines / 2 - height / 2),
-    col = math.floor(vim.o.columns / 2 - width / 2),
-    width = width,
-    height = height,
-    border = "single",
-    title = config.name,
-    title_pos = "center",
-    -- footer = " <Tab> switch  t toggle  a add  e edit  <CR> run ",
-    -- footer_pos = "center",
-  })
-  vim.api.nvim_set_option_value("number", false, { win = win })
-  vim.api.nvim_set_option_value("signcolumn", "yes:2", { win = win })
-  vim.api.nvim_set_option_value("winhighlight", "NormalFloat:Normal", { win = win })
-
-  local function format_lines(page)
-    local lines = {}
-    for _, item in ipairs(page.items) do
-      table.insert(lines, item.text)
-    end
-    return lines
-  end
-
-  -- Shows enabled/disabled as a sign in the signcolumn instead of an
-  -- inline "[x]"/"[ ]" prefix.
-  local function place_signs(page)
-    vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-    for i, item in ipairs(page.items) do
-      vim.api.nvim_buf_set_extmark(buf, ns, i - 1, 0, {
-        sign_text = item.enabled and " 󰡖" or " 󰄱",
-        sign_hl_group = item.enabled and "DiagnosticOk" or "Comment",
-      })
-    end
-  end
-
-  -- Builds "[Arguments] -  Environments", bracketing whichever tab is
-  -- active. Inactive tabs get space padding the same width as the
-  -- brackets, so a tab's layout doesn't shift when it (de)activates.
   local function tab_bar_title()
     local parts = {}
     for i, tab in ipairs(tabs) do
-      local open, close = " ", " "
-      if i == active then
-        open, close = "[", "]"
-      end
-      table.insert(parts, open .. tab.title .. close)
+      table.insert(parts, i == active and "[" .. tab.title .. "]" or " " .. tab.title .. " ")
     end
     return " " .. table.concat(parts, " ─ ") .. " "
   end
 
-  local function render()
-    local page = tabs[active]
-    vim.api.nvim_win_set_config(win, { title = tab_bar_title(), title_pos = "center" })
-
-    local lines = format_lines(page)
-    vim.api.nvim_set_option_value("modifiable", true, { buf = buf })
-    if #lines == 0 then
-      vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
-      vim.api.nvim_buf_set_lines(buf, 0, -1, false, { " (no candidates, press a to add one)" })
-    else
-      vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-      place_signs(page)
+  local ns = vim.api.nvim_create_namespace("dap_picker")
+  for _, tab in ipairs(tabs) do
+    for _, pane in ipairs(tab.panes) do
+      local buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].bufhidden = "hide"
+      local undolevels = vim.bo[buf].undolevels
+      vim.bo[buf].undolevels = -1
+      vim.api.nvim_buf_set_lines(buf, 0, -1, false, pane.lines)
+      vim.bo[buf].undolevels = undolevels
+      pane.buf = buf
+      pane.lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      pane.tick = vim.api.nvim_buf_get_changedtick(buf)
+      for _, value in ipairs(pane.lines) do
+        tab.enabled[value] = tab.enabled[value] == true
+      end
     end
-    vim.api.nvim_set_option_value("modifiable", false, { buf = buf })
+  end
+
+  local available_height = math.max(2, vim.o.lines - vim.o.cmdheight - 4)
+  local favourites_height = math.min(8, math.max(1, math.floor(available_height / 3)))
+  local candidates_height = math.min(height, available_height - favourites_height)
+  local pane_width = math.min(width, vim.o.columns - 2)
+  local row = math.floor((available_height - candidates_height - favourites_height) / 2)
+  local col = math.floor((vim.o.columns - pane_width - 2) / 2)
+
+  local function open_pane(buf, pane_row, pane_height, title, focus)
+    local win = vim.api.nvim_open_win(buf, focus, {
+      relative = "editor",
+      row = pane_row,
+      col = col,
+      width = pane_width,
+      height = pane_height,
+      border = "single",
+      title = title,
+      title_pos = "center",
+    })
+    vim.wo[win].number = false
+    vim.wo[win].signcolumn = "yes:2"
+    vim.wo[win].winhighlight = "NormalFloat:Normal"
+    return win
+  end
+
+  local win = open_pane(tabs[active].panes[1].buf, row, candidates_height, tab_bar_title(), true)
+  local favourites_win = open_pane(tabs[active].panes[2].buf, row + candidates_height + 2, favourites_height,
+    "Favourites", false)
+
+  local function place_signs(tab)
+    for _, pane in ipairs(tab.panes) do
+      vim.api.nvim_buf_clear_namespace(pane.buf, ns, 0, -1)
+      for i, value in ipairs(pane.lines) do
+        if value ~= "" then
+          vim.api.nvim_buf_set_extmark(pane.buf, ns, i - 1, 0, {
+            sign_text = tab.enabled[value] and " 󰡖" or " 󰄱",
+            sign_hl_group = tab.enabled[value] and "DiagnosticOk" or "Comment",
+          })
+        end
+      end
+      if #pane.lines == 1 and pane.lines[1] == "" then
+        vim.api.nvim_buf_set_extmark(pane.buf, ns, 0, 0, {
+          virt_text = { { "Press i or o to add an item", "Comment" } },
+        })
+      end
+    end
+  end
+
+  local function sync(tab)
+    local changed = false
+    for _, pane in ipairs(tab.panes) do
+      local tick = vim.api.nvim_buf_get_changedtick(pane.buf)
+      if tick ~= pane.tick then
+        local lines = vim.api.nvim_buf_get_lines(pane.buf, 0, -1, false)
+        local hunks = vim.text.diff(table.concat(pane.lines, "\n") .. "\n", table.concat(lines, "\n") .. "\n", {
+          result_type = "indices",
+        })
+        -- Remember values across deletions and renames so undo and moves recover their selection.
+        for _, hunk in ipairs(hunks) do
+          local old_start, old_count, new_start, new_count = unpack(hunk)
+          for offset = 0, new_count - 1 do
+            local value = lines[new_start + offset]
+            if value ~= "" and tab.enabled[value] == nil then
+              local previous = offset < old_count and pane.lines[old_start + offset]
+              tab.enabled[value] = not previous or previous == "" or tab.enabled[previous] == true
+            end
+          end
+        end
+        pane.lines, pane.tick = lines, tick
+        changed = true
+      end
+    end
+    if changed then
+      place_signs(tab)
+    end
   end
 
   local function close()
-    if vim.api.nvim_win_is_valid(win) then
-      vim.api.nvim_win_close(win, true)
+    for _, pane_win in ipairs({ favourites_win, win }) do
+      if vim.api.nvim_win_is_valid(pane_win) then
+        vim.api.nvim_win_close(pane_win, true)
+      end
+    end
+    for _, tab in ipairs(tabs) do
+      for _, pane in ipairs(tab.panes) do
+        if vim.api.nvim_buf_is_valid(pane.buf) then
+          vim.api.nvim_buf_delete(pane.buf, { force = true })
+        end
+      end
     end
   end
 
-  local function toggle_current()
-    local item = tabs[active].items[vim.api.nvim_win_get_cursor(win)[1]]
-    if item then
-      item.enabled = not item.enabled
-      render()
-    end
-  end
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = { tostring(win), tostring(favourites_win) },
+    once = true,
+    callback = function() vim.schedule(close) end,
+  })
 
   local function switch(step)
+    sync(tabs[active])
     active = (active + step - 1) % #tabs + 1
-    vim.api.nvim_win_set_cursor(win, { 1, 0 })
-    render()
+    local panes = tabs[active].panes
+    vim.api.nvim_win_set_buf(win, panes[1].buf)
+    vim.api.nvim_win_set_buf(favourites_win, panes[2].buf)
+    vim.api.nvim_win_set_config(win, { title = tab_bar_title() })
   end
 
-  -- Which line is being typed into right now: an existing item's index
-  -- (edit) or one past the last item (add). commit_edit()/cancel_edit()
-  -- (bound to insert-mode <CR>/<Esc>) read it to know what to update.
-  local edit_index = nil
-
-  -- Appends a blank line to the current tab and drops into insert mode on
-  -- it, ready to become a new item.
-  local function start_add()
-    local page = tabs[active]
-    local lines = format_lines(page)
-    table.insert(lines, "")
-    edit_index = #lines
-    vim.api.nvim_set_option_value("modifiable", true, { buf = buf })
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    place_signs(page)
-    vim.api.nvim_win_set_cursor(win, { edit_index, 0 })
-    vim.cmd("startinsert!")
-  end
-
-  -- Drops into insert mode on the line under the cursor, editing that
-  -- item's text in place.
-  local function start_edit()
-    local line = vim.api.nvim_win_get_cursor(win)[1]
-    if not tabs[active].items[line] then
-      return
-    end
-    edit_index = line
-    vim.api.nvim_set_option_value("modifiable", true, { buf = buf })
-    vim.api.nvim_win_set_cursor(win, { line, 0 })
-    vim.cmd("startinsert!")
-  end
-
-  local function commit_edit()
-    local value = vim.api.nvim_get_current_line():gsub("^%s*", ""):gsub("%s+$", "")
-    vim.cmd("stopinsert")
-
-    local items = tabs[active].items
-    local item = items[edit_index]
-    if item then
-      if value ~= "" then
-        item.text = value
+  local function selected_values(tab)
+    local values = vim.list_extend(vim.list_extend({}, tab.panes[1].lines), tab.panes[2].lines)
+    local selected = {}
+    for _, value in ipairs(dedup(values)) do
+      if tab.enabled[value] then
+        table.insert(selected, value)
       end
-    elseif value ~= "" then
-      table.insert(items, { text = value, enabled = true })
     end
-
-    edit_index = nil
-    render()
-  end
-
-  local function cancel_edit()
-    vim.cmd("stopinsert")
-    edit_index = nil
-    render()
+    return selected
   end
 
   local function run()
-    local args, env = {}, {}
-    for _, item in ipairs(tabs[1].items) do
-      if item.enabled then
-        table.insert(args, item.text)
+    local changes = {}
+    for _, tab in ipairs(tabs) do
+      sync(tab)
+      local items = dedup(tab.panes[2].lines)
+      if not vim.deep_equal(items, favourites[tab.key]) then
+        changes[tab.key] = items
       end
     end
-    for _, item in ipairs(tabs[2].items) do
-      if item.enabled then
-        table.insert(env, item.text)
-      end
+    if next(changes) and not global_history.save_favourites(changes) then
+      vim.notify("dap-picker: unable to save favourites", vim.log.levels.WARN)
+      return
     end
+    local args, env = selected_values(tabs[1]), selected_values(tabs[2])
 
     close()
     history.remember(config.name, args, env)
@@ -247,22 +250,47 @@ function M.pick_args_and_env(config, on_confirm)
     on_confirm(final_config)
   end
 
-  local opts = { buffer = buf, nowait = true }
-  vim.keymap.set("n", "<Tab>", function() switch(1) end, opts)
-  vim.keymap.set("n", "<S-Tab>", function() switch(-1) end, opts)
-  vim.keymap.set("n", "t", toggle_current, opts)
-  vim.keymap.set("n", "a", start_add, opts)
-  vim.keymap.set("n", "o", start_add, opts)
-  vim.keymap.set("n", "i", start_edit, opts)
-  vim.keymap.set("n", "e", start_edit, opts)
-  vim.keymap.set("n", "c", start_edit, opts)
-  vim.keymap.set("n", "<CR>", run, opts)
-  vim.keymap.set("n", "q", close, opts)
-  vim.keymap.set("n", "<Esc>", close, opts)
-  vim.keymap.set("i", "<CR>", commit_edit, opts)
-  vim.keymap.set("i", "<Esc>", cancel_edit, opts)
+  for _, tab in ipairs(tabs) do
+    place_signs(tab)
+    for index, pane in ipairs(tab.panes) do
+      local opts = { buffer = pane.buf, nowait = true }
+      vim.api.nvim_create_autocmd({ "InsertLeave", "TextChanged" }, {
+        buffer = pane.buf,
+        callback = function() sync(tab) end,
+      })
+      vim.keymap.set("n", "<Tab>", function() switch(1) end, opts)
+      vim.keymap.set("n", "<S-Tab>", function() switch(-1) end, opts)
+      vim.keymap.set("n", "<Space>", function()
+        sync(tab)
+        local value = pane.lines[vim.api.nvim_win_get_cursor(0)[1]]
+        if value and value ~= "" then
+          tab.enabled[value] = not tab.enabled[value]
+          place_signs(tab)
+        end
+      end, opts)
+      vim.keymap.set("n", "<CR>", run, opts)
+      vim.keymap.set("n", "q", close, opts)
+      vim.keymap.set("n", "<Esc>", close, opts)
+      vim.keymap.set("i", "<CR>", "<Esc>", opts)
 
-  render()
+      if index == 1 then
+        vim.keymap.set("n", "<Down>", function() vim.api.nvim_set_current_win(favourites_win) end, opts)
+        vim.keymap.set("n", "<M-f>", function()
+          sync(tab)
+          local value = pane.lines[vim.api.nvim_win_get_cursor(win)[1]]
+          local favourite_pane = tab.panes[2]
+          if value and value ~= "" and not vim.tbl_contains(favourite_pane.lines, value) then
+            local last = #favourite_pane.lines
+            local start = last == 1 and favourite_pane.lines[1] == "" and 0 or last
+            vim.api.nvim_buf_set_lines(favourite_pane.buf, start, last, false, { value })
+            sync(tab)
+          end
+        end, opts)
+      else
+        vim.keymap.set("n", "<Up>", function() vim.api.nvim_set_current_win(win) end, opts)
+      end
+    end
+  end
 end
 
 return M

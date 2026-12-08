@@ -13,7 +13,7 @@ dap.configurations.php = {
     request = 'launch',
     name = 'Listen for Xdebug',
     -- stopOnEntry = true,
-    pathMappings = function ()
+    pathMappings = function()
       return {
         ['/var/www'] = vim.fn.getcwd() .. '/app'
       }
@@ -30,8 +30,8 @@ dap.adapters.go = function(callback, config)
   local pid_or_err
   local port = 62001
   local opts = {
-    stdio = {nil, stdout, stderr},
-    args = {"dap", "-l", "127.0.0.1:" .. port},
+    stdio = { nil, stdout, stderr },
+    args = { "dap", "-l", "127.0.0.1:" .. port },
     detached = true
   }
   handle, pid_or_err = vim.loop.spawn("dlv", opts, function(code)
@@ -65,7 +65,7 @@ dap.adapters.go = function(callback, config)
   -- Wait for delve to start
   vim.defer_fn(
     function()
-      callback({type = "server", host = "127.0.0.1", port = port})
+      callback({ type = "server", host = "127.0.0.1", port = port })
     end,
     100
   )
@@ -78,7 +78,7 @@ function runLast()
 end
 
 function runNewOrRunLast(default)
-  return function ()
+  return function()
     if vim.t.customDapRunLast ~= nil then
       vim.t.customDapRunLast = nil
       return vim.t.customDapRunLastFile
@@ -96,7 +96,7 @@ function runNewOrRunLast(default)
 end
 
 function runSpecificTest()
-  return function ()
+  return function()
     if vim.t.customDapRunLast ~= nil then
       vim.t.customDapRunLast = nil
       return { '-test.run', vim.t.customDapRunLastFunc }
@@ -108,7 +108,7 @@ function runSpecificTest()
         prompt = 'Enter name of function to test: ',
         default = func,
       },
-      function (input)
+      function(input)
         func = input
         vim.t.customDapRunLastFunc = func
       end
