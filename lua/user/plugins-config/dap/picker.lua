@@ -2,7 +2,8 @@
 -- before running it. <Tab>/<S-Tab> switches between Args/Env, <Down>/<Up>
 -- moves between Candidates and Favourites. Edit either buffer directly.
 -- <Space> toggles the current value and <M-f> copies a candidate to Favourites.
--- <CR> in Insert returns to Normal. <CR> in Normal saves Favourites and runs.
+-- <Esc> or <CR> in Insert returns to Normal. In Normal, q saves and closes
+-- the picker, and <CR> saves and runs.
 
 local profiles = require('user.plugins-config.dap.profiles')
 local history = require('user.plugins-config.dap.history')
@@ -71,6 +72,7 @@ end
 -- config: a dap configuration table (as found in dap.configurations[ft]).
 -- on_confirm: called with a copy of `config` that has `args`/`env` filled in.
 function M.pick_args_and_env(config, on_confirm)
+  local source_buf = vim.api.nvim_get_current_buf()
   local favourites = global_history.get_favourites()
   local tabs = collect_tabs(config, favourites)
 
@@ -177,7 +179,9 @@ function M.pick_args_and_env(config, on_confirm)
     end
   end
 
+  local closed = false
   local function close()
+    closed = true
     for _, pane_win in ipairs({ favourites_win, win }) do
       if vim.api.nvim_win_is_valid(pane_win) then
         vim.api.nvim_win_close(pane_win, true)
@@ -191,12 +195,6 @@ function M.pick_args_and_env(config, on_confirm)
       end
     end
   end
-
-  vim.api.nvim_create_autocmd("WinClosed", {
-    pattern = { tostring(win), tostring(favourites_win) },
-    once = true,
-    callback = function() vim.schedule(close) end,
-  })
 
   local function switch(step)
     sync(tabs[active])
@@ -218,7 +216,13 @@ function M.pick_args_and_env(config, on_confirm)
     return selected
   end
 
-  local function run()
+  local initial_args, initial_env = selected_values(tabs[1]), selected_values(tabs[2])
+
+  local function finish(launch)
+    if closed then
+      return
+    end
+
     local changes = {}
     for _, tab in ipairs(tabs) do
       sync(tab)
@@ -229,12 +233,22 @@ function M.pick_args_and_env(config, on_confirm)
     end
     if next(changes) and not global_history.save_favourites(changes) then
       vim.notify("dap-picker: unable to save favourites", vim.log.levels.WARN)
+      if not vim.api.nvim_win_is_valid(win) or not vim.api.nvim_win_is_valid(favourites_win) then
+        close()
+      end
       return
     end
     local args, env = selected_values(tabs[1]), selected_values(tabs[2])
 
     close()
-    history.remember(config.name, args, env)
+    if launch or not vim.deep_equal(args, initial_args) or not vim.deep_equal(env, initial_env) then
+      if vim.api.nvim_buf_is_valid(source_buf) then
+        vim.api.nvim_buf_call(source_buf, function() history.remember(config.name, args, env) end)
+      end
+    end
+    if not launch then
+      return
+    end
 
     local env_table = vim.empty_dict()
     for _, pair in ipairs(env) do
@@ -249,6 +263,20 @@ function M.pick_args_and_env(config, on_confirm)
     final_config.env = env_table
     on_confirm(final_config)
   end
+
+  local function save_and_close()
+    finish(false)
+  end
+
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = { tostring(win), tostring(favourites_win) },
+    once = true,
+    callback = function()
+      if not closed then
+        vim.schedule(save_and_close)
+      end
+    end,
+  })
 
   for _, tab in ipairs(tabs) do
     place_signs(tab)
@@ -268,9 +296,9 @@ function M.pick_args_and_env(config, on_confirm)
           place_signs(tab)
         end
       end, opts)
-      vim.keymap.set("n", "<CR>", run, opts)
-      vim.keymap.set("n", "q", close, opts)
-      vim.keymap.set("n", "<Esc>", close, opts)
+      vim.keymap.set("n", "<CR>", function() finish(true) end, opts)
+      vim.keymap.set("n", "q", save_and_close, opts)
+      vim.keymap.set("n", "<Esc>", "<Nop>", opts)
       vim.keymap.set("i", "<CR>", "<Esc>", opts)
 
       if index == 1 then
