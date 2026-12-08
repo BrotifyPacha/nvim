@@ -1,4 +1,3 @@
-
 vim.api.nvim_command [[
     highlight! link TSCurrentScope PmenuBg
     highlight! link TSDefinition PmenuBg
@@ -14,6 +13,7 @@ local highlight_filetypes = {
   'typescriptreact',
   'vim',
   'yaml',
+  'jsonnet',
 }
 
 vim.api.nvim_create_autocmd('FileType', {
