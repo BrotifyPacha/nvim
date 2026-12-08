@@ -49,23 +49,20 @@ local function to_items(list, hist_set)
   return items
 end
 
--- Gathers args/env candidate items for `config` from dap-profiles.json /
--- launch.json, history of previously used values, and the config's own
--- defaults. Values found in history come toggled on by default.
 local function collect_candidates(config)
   local args = { unpack(config.args or {}) }
   local env = env_to_strings(config.env)
 
-  local hist_args, hist_env = history.get(config.name)
-  vim.list_extend(args, hist_args)
-  vim.list_extend(env, hist_env)
+  local last = history.get_last()
+  vim.list_extend(args, last.args)
+  vim.list_extend(env, last.env)
 
   for _, profile in ipairs(profiles.get_profiles(vim.bo.filetype, config.name)) do
     vim.list_extend(args, profile.args or {})
     vim.list_extend(env, env_to_strings(profile.env))
   end
 
-  return to_items(args, to_set(hist_args)), to_items(env, to_set(hist_env))
+  return to_items(args, to_set(last.args)), to_items(env, to_set(last.env))
 end
 
 -- config: a dap configuration table (as found in dap.configurations[ft]).

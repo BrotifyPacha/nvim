@@ -3,66 +3,77 @@
 
 local M = {}
 
+local fs = require "helpers.fs"
+
 local function history_path()
-    return vim.fn.stdpath('data') .. '/dap-history.json'
+  return vim.fs.joinpath(fs.project_config_dir(), 'dap-history.json')
 end
 
-local function history_key(config_name)
-    return vim.fn.getcwd() .. '::' .. config_name
-end
+---@class bp.dap_history
+---@field last bp.dap_history.last_item
 
+---@class bp.dap_history.last_item
+---@field config_name string
+---@field args string[]
+---@field env table<string,string>
+
+---@return bp.dap_history
 local function read_all()
-    local path = history_path()
-    if vim.fn.filereadable(path) == 0 then
-        return {}
-    end
-    local fd = io.open(path, 'r')
-    if not fd then
-        return {}
-    end
-    local content = fd:read('*a')
-    fd:close()
-    local ok, decoded = pcall(vim.json.decode, content)
-    if not ok or type(decoded) ~= 'table' then
-        return {}
-    end
-    return decoded
+  local path = history_path()
+  if vim.fn.filereadable(path) == 0 then
+    return {}
+  end
+  local fd = io.open(path, 'r')
+  if not fd then
+    return {}
+  end
+  local content = fd:read('*a')
+  fd:close()
+  local ok, decoded = pcall(vim.json.decode, content)
+  if not ok or type(decoded) ~= 'table' then
+    return {}
+  end
+  return decoded
 end
 
+---@param data bp.dap_history
 local function write_all(data)
-    local fd = io.open(history_path(), 'w')
-    if not fd then
-        return
-    end
-    fd:write(vim.json.encode(data))
-    fd:close()
+  fs.ensure_project_config_dir()
+
+  local fd = io.open(history_path(), 'w')
+  if not fd then
+    vim.notify("dap-picker: unable to save history", vim.log.levels.WARN)
+    return
+  end
+  fd:write(vim.json.encode(data))
+  fd:close()
 end
 
--- Returns (args, env) string lists previously used for this config in this project.
-function M.get(config_name)
-    local entry = read_all()[history_key(config_name)] or {}
-    return entry.args or {}, entry.env or {}
+---@return bp.dap_history.last_item
+function M.get_last()
+  local last = read_all().last
+  return last or { args = {}, env = vim.empty_dict() }
 end
 
 -- args: list of strings. env: list of "KEY=VALUE" strings.
 function M.remember(config_name, args, env)
-    local all = read_all()
-    local key = history_key(config_name)
-    local entry = all[key] or { args = {}, env = {} }
+  local dap_history = read_all()
+  local entry = dap_history.last or { config_name = "", args = {}, env = vim.empty_dict() }
 
-    for _, value in ipairs(args) do
-        if not vim.tbl_contains(entry.args, value) then
-            table.insert(entry.args, value)
-        end
+  for _, value in ipairs(args) do
+    if not vim.tbl_contains(entry.args, value) then
+      table.insert(entry.args, value)
     end
-    for _, value in ipairs(env) do
-        if not vim.tbl_contains(entry.env, value) then
-            table.insert(entry.env, value)
-        end
+  end
+  for _, value in ipairs(env) do
+    if not vim.tbl_contains(entry.env, value) then
+      table.insert(entry.env, value)
     end
+  end
 
-    all[key] = entry
-    write_all(all)
+  entry.config_name = config_name
+  dap_history.last = entry
+  write_all(dap_history)
 end
 
 return M
