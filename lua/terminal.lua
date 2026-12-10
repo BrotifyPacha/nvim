@@ -41,8 +41,8 @@ function M.show(buf)
 
   vim.api.nvim_win_set_buf(win, buf)
 
-  vim.wo[win].number = false
-  vim.wo[win].signcolumn = "yes:1"
+  vim.wo[win][0].number = false
+  vim.wo[win][0].signcolumn = "yes:1"
 end
 
 --- Summon a new or cycle through terminals

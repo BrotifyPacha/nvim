@@ -133,8 +133,8 @@ function M.show(s)
     vim.api.nvim_set_current_win(win)
   end
 
-  vim.wo[win].number = false
-  vim.wo[win].signcolumn = "yes:1"
+  vim.wo[win][0].number = false
+  vim.wo[win][0].signcolumn = "yes:1"
 
   vim.cmd("startinsert")
 end
